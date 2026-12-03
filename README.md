@@ -36,7 +36,15 @@ npm install
 npm run dev
 ```
 
-Vite serves the application at `http://localhost:5173`. UI-only development and demo mode work without Google credentials. Vite by itself does not execute the `/api` serverless functions; use `vercel dev` for OAuth and live Sheets work.
+Vite serves the application at `http://localhost:5173`. UI-only development and demo mode work without Google credentials. Vite by itself does not execute the `/api` serverless functions; use `npx vercel dev` for OAuth and live Sheets work.
+
+On Windows, if the native Vercel CLI reports `DEV_SYSCALL_ERROR` or an `EPERM` symlink error, use the repository command:
+
+```powershell
+npm run dev:vercel
+```
+
+This command runs the JavaScript Vercel CLI through `npx` and bypasses the native builder's symlink requirement. The repository's Vercel development command reads the assigned `PORT` directly, so it works consistently in PowerShell and Unix shells without requiring Windows Developer Mode.
 
 ## Google Cloud configuration
 
@@ -95,6 +103,7 @@ npm run lint        # ESLint
 npm test            # Vitest unit tests
 npm run build       # production PWA build
 npm run preview     # preview the production build
+npm run dev:vercel  # full local app with Vercel API functions on port 3000
 npm run test:e2e    # Playwright desktop and mobile core flow
 ```
 
@@ -115,7 +124,7 @@ npx playwright install chromium
 
 ## Troubleshooting
 
-- **Google connection actions are disabled:** confirm all server variables from `.env.example` are configured. For local OAuth, run `npx vercel dev`; Vite alone does not execute `/api` functions.
+- **Google connection actions are disabled:** confirm all server variables from `.env.example` are configured. For local OAuth, run `npx vercel dev`; on Windows, use `npm run dev:vercel` if symlink creation is denied. Vite alone does not execute `/api` functions.
 - **redirect_uri_mismatch:** the Google Cloud redirect URI must exactly match `GOOGLE_REDIRECT_URI`, including scheme, host, port and path.
 - **Authorization required:** reconnect the account; the grant may have expired or been revoked.
 - **Spreadsheet unavailable:** confirm it still exists and the connected Google account retains edit access. Local pending records are preserved.
