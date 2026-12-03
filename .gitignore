@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.vercel/
+playwright-report/
+test-results/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+
+.vercel

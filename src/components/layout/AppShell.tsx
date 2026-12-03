@@ -1,0 +1,56 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { BarChart3, CalendarDays, CircleDollarSign, Home, Menu, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useFinanceStore } from '../../stores/finance-store'
+import { IconButton } from '../ui'
+import { SyncBadge } from '../shared/SyncBadge'
+
+const navItems = [
+  { to: '/app', label: 'Home', icon: Home, end: true },
+  { to: '/transactions', label: 'Transactions', icon: ReceiptText },
+  { to: '/budgets', label: 'Budgets', icon: Target },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/investments', label: 'Investments', icon: TrendingUp },
+  { to: '/sheets', label: 'Google Sheets', icon: WalletCards },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
+
+const NavItems = ({ close }: { close?: () => void }) => <nav className="app-nav" aria-label="Primary navigation">
+  {navItems.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} onClick={close} className={({ isActive }) => isActive ? 'active' : ''}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
+</nav>
+
+export function AppShell() {
+  const [mobileMenu, setMobileMenu] = useState(false)
+  const navigate = useNavigate()
+  const profile = useFinanceStore((state) => state.profile)
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <NavLink to="/app" className="brand"><span className="brand-mark"><CircleDollarSign /></span><span>SpendSync</span></NavLink>
+      <NavItems />
+      <div className="sidebar-user"><span className="avatar">{profile?.name.charAt(0) ?? 'S'}</span><span><strong>{profile?.name}</strong><small>{profile?.demo ? 'Demo workspace' : profile?.email}</small></span></div>
+    </aside>
+    <div className="app-main">
+      <header className="mobile-header">
+        <IconButton aria-label="Open navigation" onClick={() => setMobileMenu(true)}><Menu /></IconButton>
+        <NavLink to="/app" className="brand"><CircleDollarSign /><span>SpendSync</span></NavLink>
+        <SyncBadge />
+      </header>
+      {profile?.demo && <div className="demo-banner"><strong>Demo mode</strong><span>Changes stay on this device and are not synced to Google Sheets.</span><NavLink to="/connect">Connect account</NavLink></div>}
+      <main className="page-content"><Outlet /></main>
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {navItems.slice(0, 4).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end}><Icon size={21} /><span>{label}</span></NavLink>)}
+        <NavLink to="/settings"><Settings size={21} /><span>More</span></NavLink>
+        <button className="floating-add" aria-label="Add transaction" onClick={() => navigate('/transactions/new')}><Plus /></button>
+      </nav>
+    </div>
+    <AnimatePresence>{mobileMenu && <motion.div className="mobile-drawer-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMobileMenu(false)} />
+      <motion.aside className="mobile-drawer" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: .2 }}>
+        <div className="drawer-head"><span className="brand"><CircleDollarSign />SpendSync</span><IconButton aria-label="Close navigation" onClick={() => setMobileMenu(false)}><X /></IconButton></div>
+        <NavItems close={() => setMobileMenu(false)} />
+      </motion.aside>
+    </motion.div>}</AnimatePresence>
+  </div>
+}

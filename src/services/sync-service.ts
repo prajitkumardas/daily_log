@@ -1,0 +1,92 @@
+import { db } from '../lib/database'
+import { useFinanceStore } from '../stores/finance-store'
+import type { SyncOperation } from '../types/finance'
+import { z } from 'zod'
+
+const remoteTransactionSchema = z.object({
+  id: z.string(), date: z.string(), type: z.enum(['expense', 'income', 'investment']), amount: z.number().positive(),
+  category: z.string(), description: z.string(), paymentMethod: z.enum(['UPI', 'Cash', 'Credit Card', 'Debit Card', 'Bank Transfer', 'Other']),
+  notes: z.string().optional(), createdAt: z.string(), updatedAt: z.string(), version: z.number(), syncStatus: z.literal('synced'),
+})
+const remoteBudgetSchema = z.object({ id: z.string(), month: z.string(), category: z.string(), amount: z.number().nonnegative(), updatedAt: z.string(), syncStatus: z.literal('synced') })
+
+const retryable = (status: number) => status === 408 || status === 429 || status >= 500
+
+export async function synchronizePending() {
+  const state = useFinanceStore.getState()
+  if (!state.profile || state.profile.demo || !state.connection || !navigator.onLine) return { synced: 0, failed: 0 }
+  const queue = await db.syncQueue.where('userId').equals(state.profile.id).sortBy('createdAt')
+  if (!queue.length) { await refreshRemote(); return { synced: 0, failed: 0 } }
+  let synced = 0
+  let failed = 0
+  const groups = queue.reduce<SyncOperation[][]>((result, operation, index) => {
+    if (index % 50 === 0) result.push([])
+    result.at(-1)?.push(operation)
+    return result
+  }, [])
+  for (const operations of groups) {
+    try {
+      const response = await fetch('/api/sheets/sync', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+        credentials: 'same-origin', body: JSON.stringify({ spreadsheetId: state.connection.spreadsheetId, operations }),
+      })
+      if (!response.ok) {
+        if (response.status === 401) throw new Error('AUTHORIZATION_REQUIRED')
+        if (retryable(response.status)) throw new Error('TEMPORARY_SYNC_FAILURE')
+        throw new Error('SYNC_REJECTED')
+      }
+      const result = await response.json() as { acceptedIds: string[] }
+      await db.transaction('rw', db.syncQueue, db.transactions, db.budgets, async () => {
+        await db.syncQueue.bulkDelete(result.acceptedIds)
+        for (const operation of operations.filter((item) => result.acceptedIds.includes(item.id))) {
+          if (operation.action === 'upsert') {
+            if (operation.entity === 'transaction') await db.transactions.update(operation.entityId, { syncStatus: 'synced' })
+            else await db.budgets.update(operation.entityId, { syncStatus: 'synced' })
+          }
+        }
+      })
+      synced += result.acceptedIds.length
+    } catch (error) {
+      failed += operations.length
+      await Promise.all(operations.map((operation) => db.syncQueue.update(operation.id, { attempts: operation.attempts + 1, lastError: error instanceof Error ? error.message : 'SYNC_FAILED' })))
+      break
+    }
+  }
+  if (!failed) await refreshRemote()
+  await state.hydrateUserData()
+  return { synced, failed }
+}
+
+export async function refreshRemote() {
+  const state = useFinanceStore.getState()
+  if (!state.profile || state.profile.demo || !state.connection || !navigator.onLine) return
+  const userId = state.profile.id
+  const response = await fetch(`/api/sheets/refresh?spreadsheetId=${encodeURIComponent(state.connection.spreadsheetId)}`, { credentials: 'same-origin' })
+  if (!response.ok) return
+  const raw = await response.json() as unknown
+  const result = z.object({ transactions: z.array(remoteTransactionSchema), budgets: z.array(remoteBudgetSchema) }).parse(raw)
+  await db.transaction('rw', db.transactions, db.budgets, async () => {
+    for (const remote of result.transactions) {
+      const id = String(remote.id)
+      const local = await db.transactions.get(id)
+      if (local?.syncStatus === 'pending') {
+        if (local.updatedAt !== remote.updatedAt) await db.transactions.update(id, { syncStatus: 'conflict' })
+        continue
+      }
+      await db.transactions.put({ ...remote, userId })
+    }
+    for (const remote of result.budgets) {
+      const id = String(remote.id)
+      const local = await db.budgets.get(id)
+      if (local?.syncStatus === 'pending') {
+        if (local.updatedAt !== remote.updatedAt) await db.budgets.update(id, { syncStatus: 'conflict' })
+        continue
+      }
+      await db.budgets.put({ ...remote, userId })
+    }
+  })
+}
+
+function getCsrfToken() {
+  return document.cookie.split('; ').find((item) => item.startsWith('spendsync_csrf='))?.split('=')[1] ?? ''
+}
