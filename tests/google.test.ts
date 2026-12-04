@@ -1,0 +1,42 @@
+import type { sheets_v4 } from 'googleapis'
+import { describe, expect, it, vi } from 'vitest'
+import { initializeSpreadsheet, sheetHeaders } from '../api/_lib/google'
+
+interface AddSheetBatchRequest {
+  requestBody: {
+    requests: Array<{
+      addSheet?: {
+        properties?: {
+          frozenRowCount?: number
+          gridProperties?: { frozenRowCount?: number }
+        }
+      }
+    }>
+  }
+}
+
+describe('Google Sheets initialization', () => {
+  it('places frozen row settings inside gridProperties when creating tabs', async () => {
+    const get = vi.fn()
+      .mockResolvedValueOnce({ data: { sheets: [] } })
+      .mockResolvedValueOnce({ data: { properties: { title: 'Finance' }, sheets: [] } })
+    const batchUpdate = vi.fn().mockResolvedValue({ data: {} })
+    const valuesBatchUpdate = vi.fn().mockResolvedValue({ data: {} })
+    const sheets = {
+      spreadsheets: {
+        get,
+        batchUpdate,
+        values: { batchUpdate: valuesBatchUpdate },
+      },
+    } as unknown as sheets_v4.Sheets
+
+    await initializeSpreadsheet(sheets, 'spreadsheet-id')
+
+    const createTabs = batchUpdate.mock.calls[0]?.[0] as AddSheetBatchRequest
+    expect(createTabs.requestBody.requests).toHaveLength(Object.keys(sheetHeaders).length)
+    for (const request of createTabs.requestBody.requests) {
+      expect(request.addSheet?.properties?.gridProperties?.frozenRowCount).toBe(1)
+      expect(request.addSheet?.properties).not.toHaveProperty('frozenRowCount')
+    }
+  })
+})

@@ -52,7 +52,7 @@ export async function initializeSpreadsheet(sheets: sheets_v4.Sheets, spreadshee
   const metadata = await sheets.spreadsheets.get({ spreadsheetId })
   const existing = new Set(metadata.data.sheets?.map((sheet) => sheet.properties?.title).filter(Boolean))
   const missing = Object.keys(sheetHeaders).filter((name) => !existing.has(name))
-  if (missing.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: missing.map((title) => ({ addSheet: { properties: { title, frozenRowCount: 1 } } })) } })
+  if (missing.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: missing.map((title) => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) } })
   await sheets.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: 'RAW', data: Object.entries(sheetHeaders).map(([title, headers]) => ({ range: `'${title}'!A1`, values: [[...headers]] })) } })
   const refreshed = await sheets.spreadsheets.get({ spreadsheetId })
   await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: refreshed.data.sheets?.flatMap((sheet) => {
