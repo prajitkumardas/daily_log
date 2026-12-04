@@ -7,6 +7,14 @@ import type { Profile, SheetConnection } from '../types/finance'
 
 interface SessionResponse { profile: Profile; connection: SheetConnection | null }
 
+const callbackErrors: Record<string, string> = {
+  state: 'Your secure sign-in session expired or its cookie was blocked. Return to the connection page and start again in the same browser.',
+  token: 'Google could not complete sign-in. Verify the OAuth client and production callback URL, then try again.',
+  profile: 'SpendSync could not load your Google account profile. Confirm that the profile permissions were approved.',
+  spreadsheet: 'SpendSync could not access or update that spreadsheet. Confirm the selected Google account has Editor access, then try again.',
+  session: 'SpendSync connected to Google but could not create the secure application session. Please try again.',
+}
+
 export function AuthCompletePage() {
   const navigate = useNavigate()
   const [search] = useSearchParams()
@@ -14,7 +22,8 @@ export function AuthCompletePage() {
   const setConnection = useFinanceStore((state) => state.setConnection)
   useEffect(() => {
     const complete = async () => {
-      if (search.get('error')) throw new Error('Google authorization was cancelled or could not be completed.')
+      const callbackError = search.get('error')
+      if (callbackError) throw new Error(callbackErrors[callbackError] ?? 'Google authorization was cancelled or could not be completed.')
       const response = await fetch('/api/auth/session', { credentials: 'same-origin' })
       if (!response.ok) throw new Error('Your secure session could not be loaded. Please try connecting again.')
       const session = await response.json() as SessionResponse
