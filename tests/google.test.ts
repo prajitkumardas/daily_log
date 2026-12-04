@@ -1,6 +1,6 @@
 import type { sheets_v4 } from 'googleapis'
 import { describe, expect, it, vi } from 'vitest'
-import { initializeSpreadsheet, sheetHeaders } from '../api/_lib/google'
+import { initializeSpreadsheet, isGoogleConnectionError, sheetHeaders } from '../api/_lib/google'
 
 interface AddSheetBatchRequest {
   requestBody: {
@@ -38,5 +38,11 @@ describe('Google Sheets initialization', () => {
       expect(request.addSheet?.properties?.gridProperties?.frozenRowCount).toBe(1)
       expect(request.addSheet?.properties).not.toHaveProperty('frozenRowCount')
     }
+  })
+
+  it('recognizes revoked credentials and inaccessible spreadsheets', () => {
+    expect(isGoogleConnectionError({ response: { status: 403 } })).toBe(true)
+    expect(isGoogleConnectionError({ response: { status: 400, data: { error: 'invalid_grant' } } })).toBe(true)
+    expect(isGoogleConnectionError({ response: { status: 503 } })).toBe(false)
   })
 })

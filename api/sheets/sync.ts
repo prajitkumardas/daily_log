@@ -1,8 +1,9 @@
 import type { ApiRequest, ApiResponse } from '../_lib/http.js'
 import { google } from 'googleapis'
 import { z } from 'zod'
-import { authenticatedClient, budgetRow, transactionRow } from '../_lib/google.js'
-import { getSession, requireCsrf, setSession } from '../_lib/session.js'
+import { budgetRow, isGoogleConnectionError, transactionRow } from '../_lib/google.js'
+import { googleClientForUser, updateLastSyncedAt } from '../_lib/connections.js'
+import { requireUser } from '../_lib/supabase.js'
 
 const operationSchema = z.object({
   id: z.string().uuid(),
@@ -18,15 +19,15 @@ const ids = (values?: unknown[][] | null) => new Map((values ?? []).map((row, in
 
 export default async function handler(request: ApiRequest, response: ApiResponse) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' })
-  if (!requireCsrf(request)) return response.status(403).json({ error: 'Request verification failed.' })
+  const user = await requireUser(request, response)
+  if (!user) return
   const parsed = requestSchema.safeParse(request.body)
   if (!parsed.success) return response.status(400).json({ error: 'Invalid synchronization payload.' })
-  const session = await getSession(request)
-  if (!session?.connection) return response.status(401).json({ error: 'Authorization required.' })
-  if (session.connection.spreadsheetId !== parsed.data.spreadsheetId) return response.status(403).json({ error: 'Spreadsheet is not connected to this account.' })
   try {
-    const auth = authenticatedClient(session)
-    const sheets = google.sheets({ version: 'v4', auth })
+    const context = await googleClientForUser(user.id)
+    if (!context) return response.status(409).json({ error: 'Google Sheet setup is required.', code: 'CONNECTION_REQUIRED' })
+    if (context.connection.spreadsheetId !== parsed.data.spreadsheetId) return response.status(403).json({ error: 'Spreadsheet is not connected to this account.' })
+    const sheets = google.sheets({ version: 'v4', auth: context.client })
     await sheets.spreadsheets.get({ spreadsheetId: parsed.data.spreadsheetId, fields: 'spreadsheetId' })
     const lookup = await sheets.spreadsheets.values.batchGet({ spreadsheetId: parsed.data.spreadsheetId, ranges: ["'Transactions'!A2:A", "'Monthly Budgets'!A2:A"] })
     const transactionIds = ids(lookup.data.valueRanges?.[0].values)
@@ -61,9 +62,13 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     if (updates.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: parsed.data.spreadsheetId, requestBody: { valueInputOption: 'RAW', data: updates } })
     if (newTransactions.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Transactions'!A:M", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newTransactions } })
     if (newBudgets.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Monthly Budgets'!A:F", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newBudgets } })
-    session.connection.lastSyncedAt = new Date().toISOString()
-    await setSession(response, session)
+    const syncedAt = new Date().toISOString()
+    await context.persistTokens()
+    await updateLastSyncedAt(user.id, syncedAt)
     response.setHeader('Cache-Control', 'no-store')
-    return response.status(200).json({ acceptedIds, syncedAt: session.connection.lastSyncedAt })
-  } catch { return response.status(503).json({ error: 'Google Sheets is temporarily unavailable. Your pending records remain safe.' }) }
+    return response.status(200).json({ acceptedIds, syncedAt })
+  } catch (error: unknown) {
+    if (isGoogleConnectionError(error)) return response.status(409).json({ error: 'The saved Google connection is no longer accessible. Reconnect it from Settings.', code: 'CONNECTION_INVALID' })
+    return response.status(503).json({ error: 'Google Sheets is temporarily unavailable. Your pending records remain safe.' })
+  }
 }

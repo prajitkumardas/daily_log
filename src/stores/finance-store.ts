@@ -19,13 +19,14 @@ interface FinanceState {
   setAppearance: (appearance: UserPreferences['appearance']) => void
   toggleHideAmounts: () => void
   enterDemo: () => Promise<void>
+  setAccount: (profile: Profile, connection: SheetConnection | null) => void
+  resetAccount: () => void
   hydrateUserData: () => Promise<void>
   addTransaction: (input: Omit<Transaction, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'version' | 'syncStatus'>) => Promise<Transaction>
   updateTransaction: (id: string, updates: Partial<Transaction>) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
   upsertBudget: (category: string, amount: number) => Promise<void>
   setConnection: (connection: SheetConnection | null) => void
-  signOut: () => void
 }
 
 const defaultPreferences: UserPreferences = {
@@ -56,6 +57,8 @@ export const useFinanceStore = create<FinanceState>()(persist((set, get) => ({
     })
     set({ profile: demoProfile, transactions: demoTransactions, budgets: demoBudgets, hydrated: true })
   },
+  setAccount: (profile, connection) => set({ profile, connection, hydrated: false }),
+  resetAccount: () => set({ profile: null, connection: null, transactions: [], budgets: [], hydrated: true }),
   hydrateUserData: async () => {
     const userId = get().profile?.id
     if (!userId) { set({ hydrated: true }); return }
@@ -101,8 +104,12 @@ export const useFinanceStore = create<FinanceState>()(persist((set, get) => ({
     set((state) => ({ budgets: existing ? state.budgets.map((item) => item.id === budget.id ? budget : item) : [...state.budgets, budget] }))
   },
   setConnection: (connection) => set({ connection }),
-  signOut: () => set({ profile: null, connection: null, transactions: [], budgets: [], hydrated: true }),
 }), {
   name: 'spendsync-preferences',
-  partialize: (state) => ({ profile: state.profile, connection: state.connection, preferences: state.preferences, selectedMonth: state.selectedMonth }),
+  version: 2,
+  partialize: (state) => ({
+    preferences: state.preferences,
+    selectedMonth: state.selectedMonth,
+    profile: state.profile?.demo ? state.profile : null,
+  }),
 }))

@@ -26,10 +26,13 @@ test('demo onboarding and responsive transaction flow', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('connection screen diagnoses a missing serverless runtime', async ({ page }) => {
+test('account routes are protected and login exposes registration', async ({ page }) => {
   await page.goto('/connect')
-  await page.getByLabel('Google Spreadsheet ID').fill('1ZXmB0l19YeS-YlO3d8VGlSn3bHNPjuib3kezkVHRRU0')
-  await expect(page.getByText('Secure API is not running')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Connect spreadsheet' })).toBeDisabled()
-  await expect(page.getByText(/npx vercel dev/)).toBeVisible()
+  await expect(page).toHaveURL(/\/login/)
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Create your SpendSync account' })).toBeVisible()
+  await expect(page.getByLabel('Full name')).toBeVisible()
+  await expect(page.getByLabel('Email address')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
 })

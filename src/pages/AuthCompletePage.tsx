@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { Check, LoaderCircle, ShieldAlert } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card } from '../components/ui'
+import { loadAccount } from '../services/account-service'
 import { useFinanceStore } from '../stores/finance-store'
-import type { Profile, SheetConnection } from '../types/finance'
-
-interface SessionResponse { profile: Profile; connection: SheetConnection | null }
 
 const callbackErrors: Record<string, string> = {
   state: 'Your secure sign-in session expired or its cookie was blocked. Return to the connection page and start again in the same browser.',
@@ -19,19 +17,16 @@ export function AuthCompletePage() {
   const navigate = useNavigate()
   const [search] = useSearchParams()
   const [error, setError] = useState('')
-  const setConnection = useFinanceStore((state) => state.setConnection)
+  const setAccount = useFinanceStore((state) => state.setAccount)
   useEffect(() => {
     const complete = async () => {
       const callbackError = search.get('error')
       if (callbackError) throw new Error(callbackErrors[callbackError] ?? 'Google authorization was cancelled or could not be completed.')
-      const response = await fetch('/api/auth/session', { credentials: 'same-origin' })
-      if (!response.ok) throw new Error('Your secure session could not be loaded. Please try connecting again.')
-      const session = await response.json() as SessionResponse
-      useFinanceStore.setState({ profile: session.profile, connection: session.connection, hydrated: false })
-      setConnection(session.connection)
-      navigate(session.connection ? '/app' : '/sheets', { replace: true })
+      const account = await loadAccount()
+      setAccount(account.profile, account.connection)
+      navigate(account.connection ? '/app' : '/connect', { replace: true })
     }
     void complete().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Connection failed.'))
-  }, [navigate, search, setConnection])
+  }, [navigate, search, setAccount])
   return <main className="connect-page"><Card className="auth-complete">{error ? <><ShieldAlert /><h1>Connection needs attention</h1><p>{error}</p><Button onClick={() => navigate('/connect')}>Try again</Button></> : <><LoaderCircle className="spin" /><h1>Securing your connection</h1><p>We’re validating your account and spreadsheet access.</p><span><Check /> Tokens remain server-side</span></>}</Card></main>
 }

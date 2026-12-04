@@ -1,7 +1,8 @@
 import { requestOrigin, type ApiRequest, type ApiResponse } from '../_lib/http.js'
 import { google } from 'googleapis'
 import { initializeSpreadsheet, oauthClient } from '../_lib/google.js'
-import { clearOAuthState, getOAuthState, setSession, type SecureSession } from '../_lib/session.js'
+import { clearOAuthState, getOAuthState } from '../_lib/session.js'
+import { saveUserConnection } from '../_lib/connections.js'
 
 type CallbackPhase = 'state' | 'token' | 'profile' | 'spreadsheet' | 'session'
 
@@ -37,14 +38,16 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     }
     if (!spreadsheetId) throw new Error('MISSING_SPREADSHEET')
     const spreadsheetName = await initializeSpreadsheet(sheets, spreadsheetId)
-    const session: SecureSession = {
-      user: { id: user.id, name: user.name ?? user.email, email: user.email, picture: user.picture ?? undefined },
-      tokens: { accessToken: tokens.access_token ?? undefined, refreshToken: tokens.refresh_token ?? undefined, expiryDate: tokens.expiry_date ?? undefined },
-      connection: { spreadsheetId, spreadsheetName, spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`, connectedEmail: user.email, lastSyncedAt: new Date().toISOString() },
-    }
     phase = 'session'
+    await saveUserConnection({
+      userId: oauthState.userId,
+      spreadsheetId,
+      spreadsheetName,
+      spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`,
+      connectedEmail: user.email,
+      lastSyncedAt: new Date().toISOString(),
+    }, tokens)
     clearOAuthState(response)
-    await setSession(response, session)
     return response.redirect(302, `${origin}/auth/complete`)
   } catch (error: unknown) {
     console.error('Google OAuth callback failed.', { phase, ...failureMetadata(error) })

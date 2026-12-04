@@ -16,7 +16,7 @@ export function WelcomePage() {
         <h1>Take control of your everyday finances.</h1>
         <p className="welcome-lede">Track spending, manage budgets and understand your money while keeping your financial records in a spreadsheet you own.</p>
         <ul><li><Check />Private Google Sheet storage</li><li><Check />Works offline and syncs later</li><li><Check />Clear insights without financial clutter</li></ul>
-        <div className="welcome-actions"><Button onClick={() => navigate('/connect')}>Get started <ArrowRight size={18} /></Button><Button variant="secondary" onClick={openDemo}>Explore demo</Button></div>
+        <div className="welcome-actions"><Button onClick={() => navigate('/login')}>Log in or sign up <ArrowRight size={18} /></Button><Button variant="secondary" onClick={openDemo}>Explore demo</Button></div>
         <small className="privacy-note"><LockKeyhole size={14} /> Your Google credentials are never stored in the browser.</small>
       </motion.div>
     </section>

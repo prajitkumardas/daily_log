@@ -1,5 +1,4 @@
 import { google, type sheets_v4 } from 'googleapis'
-import type { SecureSession } from './session.js'
 
 export const scopes = [
   'openid', 'email', 'profile',
@@ -15,15 +14,14 @@ export function oauthClient(origin?: string) {
   return new google.auth.OAuth2(clientId, clientSecret, redirectUri)
 }
 
-export function authenticatedClient(session: SecureSession) {
-  const client = oauthClient(process.env.APP_URL)
-  client.setCredentials({ access_token: session.tokens.accessToken, refresh_token: session.tokens.refreshToken, expiry_date: session.tokens.expiryDate })
-  client.on('tokens', (tokens) => {
-    if (tokens.access_token) session.tokens.accessToken = tokens.access_token
-    if (tokens.refresh_token) session.tokens.refreshToken = tokens.refresh_token
-    if (tokens.expiry_date) session.tokens.expiryDate = tokens.expiry_date
-  })
-  return client
+export function isGoogleConnectionError(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+  const value = error as {
+    code?: unknown
+    response?: { status?: unknown; data?: { error?: unknown } }
+  }
+  const status = typeof value.response?.status === 'number' ? value.response.status : typeof value.code === 'number' ? value.code : undefined
+  return status === 401 || status === 403 || status === 404 || value.response?.data?.error === 'invalid_grant'
 }
 
 export const sheetHeaders = {

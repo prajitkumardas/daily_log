@@ -5,8 +5,11 @@ import { PwaPrompts } from './components/feedback/PwaPrompts'
 import { Skeleton } from './components/ui'
 import { useSync } from './hooks/use-sync'
 import { useFinanceStore } from './stores/finance-store'
+import { useAuthStore } from './stores/auth-store'
+import { loadAccount } from './services/account-service'
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })))
+const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })))
 const ConnectPage = lazy(() => import('./pages/ConnectPage').then((module) => ({ default: module.ConnectPage })))
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const TransactionsPage = lazy(() => import('./pages/TransactionsPage').then((module) => ({ default: module.TransactionsPage })))
@@ -22,14 +25,65 @@ const AuthCompletePage = lazy(() => import('./pages/AuthCompletePage').then((mod
 
 function LoadingPage() { return <div className="loading-page"><Skeleton className="loading-title" /><Skeleton className="loading-card" /><Skeleton className="loading-card short" /></div> }
 
+function SessionManager() {
+  const initialize = useAuthStore((state) => state.initialize)
+  const authStatus = useAuthStore((state) => state.status)
+  const setAccountStatus = useAuthStore((state) => state.setAccountStatus)
+  const accessToken = useAuthStore((state) => state.session?.access_token)
+  const demo = useFinanceStore((state) => state.profile?.demo)
+  const setAccount = useFinanceStore((state) => state.setAccount)
+  const resetAccount = useFinanceStore((state) => state.resetAccount)
+  useEffect(() => { void initialize() }, [initialize])
+  useEffect(() => {
+    if (authStatus !== 'ready') return
+    if (!accessToken) {
+      if (!demo) resetAccount()
+      setAccountStatus('ready')
+      return
+    }
+    let cancelled = false
+    setAccountStatus('loading')
+    void loadAccount()
+      .then(({ profile, connection }) => {
+        if (cancelled) return
+        setAccount(profile, connection)
+        setAccountStatus('ready')
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setAccountStatus('error', error instanceof Error ? error.message : 'Could not load your account.')
+      })
+    return () => { cancelled = true }
+  }, [accessToken, authStatus, demo, resetAccount, setAccount, setAccountStatus])
+  return null
+}
+
+function RequireAccount() {
+  const session = useAuthStore((state) => state.session)
+  const authStatus = useAuthStore((state) => state.status)
+  const accountStatus = useAuthStore((state) => state.accountStatus)
+  const error = useAuthStore((state) => state.error)
+  const location = useLocation()
+  if (authStatus === 'idle' || authStatus === 'loading' || accountStatus === 'idle' || accountStatus === 'loading') return <LoadingPage />
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (authStatus === 'error' || accountStatus === 'error') return <div className="loading-page"><h1>Account unavailable</h1><p>{error}</p></div>
+  return <Outlet />
+}
+
 function Protected() {
+  const session = useAuthStore((state) => state.session)
+  const authStatus = useAuthStore((state) => state.status)
+  const accountStatus = useAuthStore((state) => state.accountStatus)
   const profile = useFinanceStore((state) => state.profile)
+  const connection = useFinanceStore((state) => state.connection)
   const hydrate = useFinanceStore((state) => state.hydrateUserData)
   const hydrated = useFinanceStore((state) => state.hydrated)
   const location = useLocation()
   useEffect(() => { void hydrate() }, [hydrate, profile?.id])
   useSync()
-  if (!profile) return <Navigate to="/" replace state={{ from: location.pathname }} />
+  if (!profile?.demo && (authStatus === 'idle' || authStatus === 'loading' || accountStatus === 'idle' || accountStatus === 'loading')) return <LoadingPage />
+  if (!profile?.demo && !session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!profile) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!profile.demo && !connection) return <Navigate to="/connect" replace />
   if (!hydrated) return <LoadingPage />
   return <Outlet />
 }
@@ -46,10 +100,13 @@ function ThemeManager() {
 }
 
 export default function App() {
-  return <><ThemeManager /><PwaPrompts /><Suspense fallback={<LoadingPage />}><Routes>
+  return <><SessionManager /><ThemeManager /><PwaPrompts /><Suspense fallback={<LoadingPage />}><Routes>
     <Route path="/" element={<WelcomePage />} />
-    <Route path="/connect" element={<ConnectPage />} />
-    <Route path="/auth/complete" element={<AuthCompletePage />} />
+    <Route path="/login" element={<AuthPage />} />
+    <Route element={<RequireAccount />}>
+      <Route path="/connect" element={<ConnectPage />} />
+      <Route path="/auth/complete" element={<AuthCompletePage />} />
+    </Route>
     <Route element={<Protected />}><Route element={<AppShell />}>
       <Route path="/app" element={<DashboardPage />} />
       <Route path="/transactions" element={<TransactionsPage />} />

@@ -2,6 +2,7 @@ import { db } from '../lib/database'
 import { useFinanceStore } from '../stores/finance-store'
 import type { SyncOperation } from '../types/finance'
 import { z } from 'zod'
+import { authenticatedFetch } from './account-service'
 
 const remoteTransactionSchema = z.object({
   id: z.string(), date: z.string(), type: z.enum(['expense', 'income', 'investment']), amount: z.number().positive(),
@@ -16,7 +17,11 @@ export async function synchronizePending() {
   const state = useFinanceStore.getState()
   if (!state.profile || state.profile.demo || !state.connection || !navigator.onLine) return { synced: 0, failed: 0 }
   const queue = await db.syncQueue.where('userId').equals(state.profile.id).sortBy('createdAt')
-  if (!queue.length) { await refreshRemote(); return { synced: 0, failed: 0 } }
+  if (!queue.length) {
+    await refreshRemote()
+    await useFinanceStore.getState().hydrateUserData()
+    return { synced: 0, failed: 0 }
+  }
   let synced = 0
   let failed = 0
   const groups = queue.reduce<SyncOperation[][]>((result, operation, index) => {
@@ -26,12 +31,17 @@ export async function synchronizePending() {
   }, [])
   for (const operations of groups) {
     try {
-      const response = await fetch('/api/sheets/sync', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
-        credentials: 'same-origin', body: JSON.stringify({ spreadsheetId: state.connection.spreadsheetId, operations }),
+      const response = await authenticatedFetch('/api/sheets/sync', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ spreadsheetId: state.connection.spreadsheetId, operations }),
       })
       if (!response.ok) {
         if (response.status === 401) throw new Error('AUTHORIZATION_REQUIRED')
+        if (response.status === 409) {
+          const result = await response.json().catch(() => null) as { code?: string } | null
+          if (result?.code === 'CONNECTION_INVALID' || result?.code === 'CONNECTION_REQUIRED') useFinanceStore.getState().setConnection(null)
+          throw new Error('CONNECTION_REQUIRED')
+        }
         if (retryable(response.status)) throw new Error('TEMPORARY_SYNC_FAILURE')
         throw new Error('SYNC_REJECTED')
       }
@@ -61,8 +71,14 @@ export async function refreshRemote() {
   const state = useFinanceStore.getState()
   if (!state.profile || state.profile.demo || !state.connection || !navigator.onLine) return
   const userId = state.profile.id
-  const response = await fetch(`/api/sheets/refresh?spreadsheetId=${encodeURIComponent(state.connection.spreadsheetId)}`, { credentials: 'same-origin' })
-  if (!response.ok) return
+  const response = await authenticatedFetch('/api/sheets/refresh')
+  if (!response.ok) {
+    if (response.status === 409) {
+      const error = await response.json().catch(() => null) as { code?: string } | null
+      if (error?.code === 'CONNECTION_INVALID' || error?.code === 'CONNECTION_REQUIRED') useFinanceStore.getState().setConnection(null)
+    }
+    return
+  }
   const raw = await response.json() as unknown
   const result = z.object({ transactions: z.array(remoteTransactionSchema), budgets: z.array(remoteBudgetSchema) }).parse(raw)
   await db.transaction('rw', db.transactions, db.budgets, async () => {
@@ -85,8 +101,4 @@ export async function refreshRemote() {
       await db.budgets.put({ ...remote, userId })
     }
   })
-}
-
-function getCsrfToken() {
-  return document.cookie.split('; ').find((item) => item.startsWith('spendsync_csrf='))?.split('=')[1] ?? ''
 }
