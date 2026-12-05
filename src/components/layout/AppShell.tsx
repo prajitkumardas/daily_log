@@ -1,9 +1,10 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BarChart3, CalendarDays, CircleDollarSign, Home, Menu, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useFinanceStore } from '../../stores/finance-store'
 import { IconButton } from '../ui'
+import { PageLoading } from '../feedback/PageLoading'
 import { SyncBadge } from '../shared/SyncBadge'
 
 const navItems = [
@@ -38,7 +39,7 @@ export function AppShell() {
         <SyncBadge />
       </header>
       {profile?.demo && <div className="demo-banner"><strong>Demo mode</strong><span>Changes stay on this device and are not synced to Google Sheets.</span><NavLink to="/connect">Connect account</NavLink></div>}
-      <main className="page-content"><Outlet /></main>
+      <main className="page-content"><Suspense fallback={<PageLoading label="Opening this page" />}><Outlet /></Suspense></main>
       <nav className="bottom-nav" aria-label="Mobile navigation">
         {navItems.slice(0, 4).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end}><Icon size={21} /><span>{label}</span></NavLink>)}
         <NavLink to="/settings"><Settings size={21} /><span>More</span></NavLink>

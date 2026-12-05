@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
+import { PageLoading } from './components/feedback/PageLoading'
 import { PwaPrompts } from './components/feedback/PwaPrompts'
-import { Skeleton } from './components/ui'
 import { useSync } from './hooks/use-sync'
 import { useFinanceStore } from './stores/finance-store'
 import { useAuthStore } from './stores/auth-store'
@@ -22,7 +22,7 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => 
 const InvestmentsPage = lazy(() => import('./pages/InvestmentsPage').then((module) => ({ default: module.InvestmentsPage })))
 const SheetsPage = lazy(() => import('./pages/SheetsPage').then((module) => ({ default: module.SheetsPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
-function LoadingPage() { return <div className="loading-page"><Skeleton className="loading-title" /><Skeleton className="loading-card" /><Skeleton className="loading-card short" /></div> }
+function LoadingPage() { return <PageLoading fullPage label="Loading your secure workspace" /> }
 
 function SessionManager() {
   const initialize = useAuthStore((state) => state.initialize)

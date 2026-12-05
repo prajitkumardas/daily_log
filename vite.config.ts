@@ -28,10 +28,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: '/index.html',
-        // OAuth returns through a full-page navigation. Always load a fresh app
-        // shell there so an older service worker cannot request removed chunks.
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/auth\/complete(?:\/|$)/],
+        // Vercel already rewrites SPA routes to index.html. Let navigations use
+        // the network so a long-lived service worker cannot serve an old shell
+        // that references route chunks removed by a newer deployment.
+        navigateFallback: null,
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         runtimeCaching: [],
         cleanupOutdatedCaches: true,
