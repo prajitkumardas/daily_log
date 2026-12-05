@@ -7,6 +7,7 @@ import { useSync } from './hooks/use-sync'
 import { useFinanceStore } from './stores/finance-store'
 import { useAuthStore } from './stores/auth-store'
 import { loadAccount } from './services/account-service'
+import { AuthCompletePage } from './pages/AuthCompletePage'
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })))
 const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })))
@@ -21,8 +22,6 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => 
 const InvestmentsPage = lazy(() => import('./pages/InvestmentsPage').then((module) => ({ default: module.InvestmentsPage })))
 const SheetsPage = lazy(() => import('./pages/SheetsPage').then((module) => ({ default: module.SheetsPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
-const AuthCompletePage = lazy(() => import('./pages/AuthCompletePage').then((module) => ({ default: module.AuthCompletePage })))
-
 function LoadingPage() { return <div className="loading-page"><Skeleton className="loading-title" /><Skeleton className="loading-card" /><Skeleton className="loading-card short" /></div> }
 
 function SessionManager() {

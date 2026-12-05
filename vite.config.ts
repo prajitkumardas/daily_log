@@ -29,7 +29,9 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+        // OAuth returns through a full-page navigation. Always load a fresh app
+        // shell there so an older service worker cannot request removed chunks.
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/auth\/complete(?:\/|$)/],
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         runtimeCaching: [],
         cleanupOutdatedCaches: true,
