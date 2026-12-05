@@ -29,14 +29,14 @@ function SessionManager() {
   const initialize = useAuthStore((state) => state.initialize)
   const authStatus = useAuthStore((state) => state.status)
   const setAccountStatus = useAuthStore((state) => state.setAccountStatus)
-  const accessToken = useAuthStore((state) => state.session?.access_token)
+  const userId = useAuthStore((state) => state.session?.user.id)
   const demo = useFinanceStore((state) => state.profile?.demo)
   const setAccount = useFinanceStore((state) => state.setAccount)
   const resetAccount = useFinanceStore((state) => state.resetAccount)
   useEffect(() => { void initialize() }, [initialize])
   useEffect(() => {
     if (authStatus !== 'ready') return
-    if (!accessToken) {
+    if (!userId) {
       if (!demo) resetAccount()
       setAccountStatus('ready')
       return
@@ -53,7 +53,7 @@ function SessionManager() {
         if (!cancelled) setAccountStatus('error', error instanceof Error ? error.message : 'Could not load your account.')
       })
     return () => { cancelled = true }
-  }, [accessToken, authStatus, demo, resetAccount, setAccount, setAccountStatus])
+  }, [userId, authStatus, demo, resetAccount, setAccount, setAccountStatus])
   return null
 }
 

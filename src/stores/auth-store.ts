@@ -44,7 +44,17 @@ export const useAuthStore = create<AuthState>((set) => ({
       if (!listening) {
         listening = true
         supabase.auth.onAuthStateChange((_event, session) => {
-          set({ session, status: 'ready', accountStatus: session ? 'loading' : 'ready', error: '' })
+          // Token refreshes happen when a backgrounded tab becomes active again.
+          // Keep same-user refreshes invisible, but retain the loading boundary
+          // when the authenticated identity actually changes.
+          set((state) => ({
+            session,
+            status: 'ready',
+            accountStatus: state.session?.user.id === session?.user.id
+              ? state.accountStatus
+              : session ? 'loading' : 'ready',
+            error: '',
+          }))
         })
       }
     })()
