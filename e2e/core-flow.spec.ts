@@ -36,3 +36,22 @@ test('account routes are protected and login exposes registration', async ({ pag
   await expect(page.getByLabel('Email address')).toBeVisible()
   await expect(page.getByLabel('Password')).toBeVisible()
 })
+
+test('mobile shell keeps profile settings accessible and every main route within the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /Explore demo/i }).click()
+  await expect(page).toHaveURL(/\/app/)
+
+  const bottomNavigation = page.getByRole('navigation', { name: 'Mobile navigation' })
+  await expect(bottomNavigation.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open profile and settings' }).click()
+  await expect(page.locator('.mobile-drawer').getByRole('link', { name: 'Settings' })).toBeVisible()
+  await page.locator('.mobile-drawer').getByRole('button', { name: 'Close navigation' }).click()
+
+  for (const route of ['/app', '/transactions', '/transactions/new?type=expense', '/budgets', '/analytics', '/calendar', '/investments', '/sheets', '/settings']) {
+    await page.goto(route)
+    await expect(page.locator('.page-content')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route).toBe(true)
+  }
+})

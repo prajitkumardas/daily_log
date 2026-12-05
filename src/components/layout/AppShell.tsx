@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { BarChart3, CalendarDays, CircleDollarSign, Home, Menu, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
+import { BarChart3, CalendarDays, CircleDollarSign, Home, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useFinanceStore } from '../../stores/finance-store'
@@ -26,6 +26,10 @@ export function AppShell() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const navigate = useNavigate()
   const profile = useFinanceStore((state) => state.profile)
+  const profileInitial = profile?.name.trim().charAt(0).toUpperCase() || 'S'
+  const profileAvatar = profile?.picture
+    ? <img src={profile.picture} alt="" referrerPolicy="no-referrer" />
+    : profileInitial
   return <div className="app-shell">
     <aside className="sidebar">
       <NavLink to="/app" className="brand"><span className="brand-mark"><CircleDollarSign /></span><span>SpendSync</span></NavLink>
@@ -34,22 +38,23 @@ export function AppShell() {
     </aside>
     <div className="app-main">
       <header className="mobile-header">
-        <IconButton aria-label="Open navigation" onClick={() => setMobileMenu(true)}><Menu /></IconButton>
+        <button className="mobile-profile-button" aria-label="Open profile and settings" onClick={() => setMobileMenu(true)}><span className="avatar">{profileAvatar}</span></button>
         <NavLink to="/app" className="brand"><CircleDollarSign /><span>SpendSync</span></NavLink>
         <SyncBadge />
       </header>
       {profile?.demo && <div className="demo-banner"><strong>Demo mode</strong><span>Changes stay on this device and are not synced to Google Sheets.</span><NavLink to="/connect">Connect account</NavLink></div>}
       <main className="page-content"><Suspense fallback={<PageLoading label="Opening this page" />}><Outlet /></Suspense></main>
       <nav className="bottom-nav" aria-label="Mobile navigation">
-        {navItems.slice(0, 4).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end}><Icon size={21} /><span>{label}</span></NavLink>)}
-        <NavLink to="/settings"><Settings size={21} /><span>More</span></NavLink>
+        {navItems.slice(0, 2).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end}><Icon size={21} /><span>{label}</span></NavLink>)}
+        <span className="bottom-nav-spacer" aria-hidden="true" />
+        {navItems.slice(2, 4).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end}><Icon size={21} /><span>{label}</span></NavLink>)}
         <button className="floating-add" aria-label="Add transaction" onClick={() => navigate('/transactions/new')}><Plus /></button>
       </nav>
     </div>
     <AnimatePresence>{mobileMenu && <motion.div className="mobile-drawer-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMobileMenu(false)} />
       <motion.aside className="mobile-drawer" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: .2 }}>
-        <div className="drawer-head"><span className="brand"><CircleDollarSign />SpendSync</span><IconButton aria-label="Close navigation" onClick={() => setMobileMenu(false)}><X /></IconButton></div>
+        <div className="drawer-head"><div className="drawer-profile"><span className="avatar">{profileAvatar}</span><span><strong>{profile?.name ?? 'SpendSync'}</strong><small>Profile and settings</small></span></div><IconButton aria-label="Close navigation" onClick={() => setMobileMenu(false)}><X /></IconButton></div>
         <NavItems close={() => setMobileMenu(false)} />
       </motion.aside>
     </motion.div>}</AnimatePresence>
