@@ -47,6 +47,7 @@ test('mobile shell keeps profile settings accessible and every main route within
   await expect(bottomNavigation.getByRole('link', { name: 'Settings' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Open profile and settings' }).click()
   await expect(page.locator('.mobile-drawer').getByRole('link', { name: 'Settings' })).toBeVisible()
+  await expect(page.locator('.mobile-drawer').getByRole('button', { name: /Install SpendSync|SpendSync installed/ })).toBeVisible()
   await page.locator('.mobile-drawer').getByRole('button', { name: 'Close navigation' }).click()
 
   for (const route of ['/app', '/transactions', '/transactions/new?type=expense', '/budgets', '/analytics', '/calendar', '/investments', '/sheets', '/settings']) {

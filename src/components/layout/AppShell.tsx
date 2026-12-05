@@ -1,8 +1,9 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { BarChart3, CalendarDays, CircleDollarSign, Home, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
+import { BarChart3, CalendarDays, CircleDollarSign, Download, Home, Plus, ReceiptText, Settings, Target, TrendingUp, WalletCards, X } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useFinanceStore } from '../../stores/finance-store'
+import { usePwaStore } from '../../stores/pwa-store'
 import { IconButton } from '../ui'
 import { PageLoading } from '../feedback/PageLoading'
 import { SyncBadge } from '../shared/SyncBadge'
@@ -24,8 +25,12 @@ const NavItems = ({ close }: { close?: () => void }) => <nav className="app-nav"
 
 export function AppShell() {
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [installHelp, setInstallHelp] = useState(false)
   const navigate = useNavigate()
   const profile = useFinanceStore((state) => state.profile)
+  const installPrompt = usePwaStore((state) => state.installPrompt)
+  const installed = usePwaStore((state) => state.installed)
+  const requestInstall = usePwaStore((state) => state.requestInstall)
   const profileInitial = profile?.name.trim().charAt(0).toUpperCase() || 'S'
   const profileAvatar = profile?.picture
     ? <img src={profile.picture} alt="" referrerPolicy="no-referrer" />
@@ -56,6 +61,14 @@ export function AppShell() {
       <motion.aside className="mobile-drawer" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: .2 }}>
         <div className="drawer-head"><div className="drawer-profile"><span className="avatar">{profileAvatar}</span><span><strong>{profile?.name ?? 'SpendSync'}</strong><small>Profile and settings</small></span></div><IconButton aria-label="Close navigation" onClick={() => setMobileMenu(false)}><X /></IconButton></div>
         <NavItems close={() => setMobileMenu(false)} />
+        <div className="drawer-install">
+          <button disabled={installed} onClick={async () => {
+            const result = await requestInstall()
+            if (result === 'manual') setInstallHelp(true)
+            if (result === 'accepted') setMobileMenu(false)
+          }}><Download /><span><strong>{installed ? 'SpendSync installed' : 'Install SpendSync'}</strong><small>{installPrompt ? 'Add the app to your home screen' : 'Add from your browser menu'}</small></span></button>
+          {installHelp && !installed && <p role="status">Open your browser menu and choose <strong>Add to Home screen</strong>.</p>}
+        </div>
       </motion.aside>
     </motion.div>}</AnimatePresence>
   </div>
