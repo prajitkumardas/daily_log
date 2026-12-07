@@ -58,7 +58,11 @@ export default async function handler(request: ApiRequest, response: ApiResponse
         acceptedIds.push(operation.id)
       } else if (operation.entity === 'budget') {
         const row = budgetIds.get(operation.entityId)
-        if (operation.action === 'delete') { acceptedIds.push(operation.id); continue }
+        if (operation.action === 'delete') {
+          if (row) updates.push({ range: `'Monthly Budgets'!A${row}:G${row}`, values: [[...Array(7).fill('')]] })
+          acceptedIds.push(operation.id)
+          continue
+        }
         if (!operation.payload) continue
         const values = budgetRow(operation.payload)
         if (row) updates.push({ range: `'Monthly Budgets'!A${row}:G${row}`, values: [values] })

@@ -27,6 +27,13 @@ test('demo onboarding and responsive transaction flow', async ({ page }) => {
   await expect(page.locator('.budget-item-main strong', { hasText: 'Motorcycle Service' })).toBeVisible()
   await page.goto('/transactions/new?type=expense')
   await expect(page.getByLabel('Category').locator('option', { hasText: 'Motorcycle Service' })).toHaveCount(1)
+  await page.goto('/budgets')
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('will not delete any transactions')
+    await dialog.accept()
+  })
+  await page.getByRole('button', { name: 'Delete Motorcycle Service budget' }).click()
+  await expect(page.locator('.budget-item-main strong', { hasText: 'Motorcycle Service' })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 

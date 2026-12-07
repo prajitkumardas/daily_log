@@ -28,6 +28,7 @@ interface FinanceState {
   updateTransaction: (id: string, updates: Partial<Transaction>) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
   upsertBudget: (category: string, amount: number) => Promise<void>
+  deleteBudget: (id: string) => Promise<void>
   addCategory: (input: { name: string; type: TransactionType; icon: string; color: string; description?: string }) => Promise<Category>
   updateCategory: (id: string, updates: Pick<Category, 'name' | 'icon' | 'color' | 'description'>) => Promise<Category>
   setCategoryActive: (id: string, active: boolean) => Promise<void>
@@ -135,6 +136,14 @@ export const useFinanceStore = create<FinanceState>()(persist((set, get) => ({
     await db.budgets.put(budget)
     if (!get().profile?.demo) await queueOperation({ userId, entityId: budget.id, entity: 'budget', action: 'upsert', payload: budget })
     set((state) => ({ budgets: existing ? state.budgets.map((item) => item.id === budget.id ? budget : item) : [...state.budgets, budget] }))
+  },
+  deleteBudget: async (id) => {
+    const budget = get().budgets.find((item) => item.id === id)
+    const userId = get().profile?.id
+    if (!budget || !userId || budget.userId !== userId) throw new Error('Budget not found.')
+    await db.budgets.delete(id)
+    if (!get().profile?.demo) await queueOperation({ userId, entityId: id, entity: 'budget', action: 'delete' })
+    set((state) => ({ budgets: state.budgets.filter((item) => item.id !== id) }))
   },
   addCategory: async (input) => {
     const userId = get().profile?.id

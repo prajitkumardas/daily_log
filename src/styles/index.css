@@ -123,7 +123,7 @@ h2 { margin: 0; font-size: 1.05rem; letter-spacing: -.02em; }
 
 .calendar-grid button.selected { box-shadow: inset 0 0 0 2px var(--primary); background: var(--primary-light); }
 .settings-info { cursor: default; }.settings-info:hover { background: transparent; }
-.budget-create-card { padding: 16px; }.budget-create-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 12px; }.budget-create-form label { display: grid; gap: 6px; }.budget-create-form label span { font-size: .72rem; font-weight: 750; }.budget-create-form input { min-width: 0; min-height: 46px; border: 1px solid var(--border); border-radius: 11px; padding: 0 12px; color: var(--text); background: var(--surface); }.budget-create-form input:focus { border-color: var(--primary); outline: 3px solid color-mix(in srgb, var(--primary) 12%, transparent); }
+.budget-create-card { padding: 18px; }.budget-form-heading { margin-bottom: 15px; }.budget-form-heading h3 { font-size: 1rem; }.budget-form-heading p { margin: 4px 0 0; color: var(--secondary); font-size: .74rem; }.budget-create-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .65fr) auto; align-items: end; gap: 12px; }.budget-create-form label { display: grid; gap: 6px; }.budget-create-form label span { font-size: .72rem; font-weight: 750; }.budget-create-form input { min-width: 0; min-height: 46px; border: 1px solid var(--border); border-radius: 11px; padding: 0 12px; color: var(--text); background: var(--surface); }.budget-create-form input:focus { border-color: var(--primary); outline: 3px solid color-mix(in srgb, var(--primary) 12%, transparent); }.budget-form-actions { display: flex; gap: 8px; }.budget-create-form > .form-error { grid-column: 1 / -1; }.budget-item-actions { display: flex; gap: 5px; }.budget-delete-button { color: var(--expense); }.budget-delete-button:hover { background: color-mix(in srgb, var(--expense) 9%, transparent); }.inline-budget-form .button-ghost { padding-inline: 10px; }
 
 /* Centralized categories */
 .category-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px; }
@@ -146,6 +146,13 @@ h2 { margin: 0; font-size: 1.05rem; letter-spacing: -.02em; }
 
 @media (max-width: 379px) {
   .page-content { padding-inline: 12px; }.dashboard-header { flex-direction: column; align-items: stretch; }.header-actions { flex-direction: column; align-items: stretch; }.header-actions .month-picker, .header-actions > .button, .dashboard-header .month-picker { width: 100%; }.month-picker { justify-content: space-between; }.quick-actions { gap: 5px; }.quick-icon { width: 36px; height: 36px; }.quick-actions strong { font-size: .63rem; }.breakdown-content { grid-template-columns: 1fr; }.donut { width: 150px; justify-self: center; }.transaction-info small { max-width: 140px; }.filter-tabs { gap: 3px; }.filter-tabs button { padding-inline: 8px; font-size: .65rem; }.budget-item { grid-template-columns: 36px minmax(0,1fr); }.budget-item > .icon-button { grid-column: 2; justify-self: end; }.calendar-grid > span, .calendar-grid button { min-height: 44px; }.calendar-weekdays span { font-size: .54rem; }.welcome-copy { padding-inline: 18px; }.segmented-control button { font-size: .7rem; padding-inline: 4px; }.quick-amounts { gap: 6px; }.quick-amounts button { flex: 1 1 calc(50% - 6px); }
+}
+
+@media (max-width: 767px) {
+  .budget-form-actions { width: 100%; }
+  .budget-form-actions .button { flex: 1; }
+  .inline-budget-form { flex-wrap: wrap; }
+  .inline-budget-form input { flex: 1 1 130px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
