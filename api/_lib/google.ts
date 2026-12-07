@@ -25,9 +25,9 @@ export function isGoogleConnectionError(error: unknown) {
 }
 
 export const sheetHeaders = {
-  Transactions: ['ID', 'Date', 'Type', 'Amount', 'Category', 'Description', 'Payment Method', 'Notes', 'Created At', 'Updated At', 'Version', 'Sync Status', 'Deleted At'],
-  Categories: ['ID', 'Name', 'Type', 'Icon', 'Color', 'Active'],
-  'Monthly Budgets': ['ID', 'Month', 'Category', 'Budget Amount', 'Updated At', 'Sync Status'],
+  Transactions: ['ID', 'Date', 'Type', 'Amount', 'Category', 'Description', 'Payment Method', 'Notes', 'Created At', 'Updated At', 'Version', 'Sync Status', 'Deleted At', 'Category ID'],
+  Categories: ['ID', 'Name', 'Type', 'Icon', 'Color', 'Description', 'Default', 'Active', 'Display Order', 'Created At', 'Updated At', 'Sync Status'],
+  'Monthly Budgets': ['ID', 'Month', 'Category', 'Budget Amount', 'Updated At', 'Sync Status', 'Category ID'],
   'Recurring Transactions': ['ID', 'Type', 'Amount', 'Category', 'Description', 'Frequency', 'Next Date', 'Active'],
   'Monthly Summary': ['Month', 'Income', 'Expenses', 'Investments', 'Net Cash Flow', 'Budget', 'Remaining'],
   Settings: ['Key', 'Value'],
@@ -39,11 +39,16 @@ const safeText = (value: unknown) => {
 }
 
 export const transactionRow = (value: Record<string, unknown>) => [
-  safeText(value.id), safeText(value.date), safeText(value.type), Number(value.amount), safeText(value.category), safeText(value.description), safeText(value.paymentMethod), safeText(value.notes), safeText(value.createdAt), safeText(value.updatedAt), Number(value.version), safeText(value.syncStatus), '',
+  safeText(value.id), safeText(value.date), safeText(value.type), Number(value.amount), safeText(value.category), safeText(value.description), safeText(value.paymentMethod), safeText(value.notes), safeText(value.createdAt), safeText(value.updatedAt), Number(value.version), safeText(value.syncStatus), '', safeText(value.categoryId),
 ]
 
 export const budgetRow = (value: Record<string, unknown>) => [
-  safeText(value.id), safeText(value.month), safeText(value.category), Number(value.amount), safeText(value.updatedAt), safeText(value.syncStatus),
+  safeText(value.id), safeText(value.month), safeText(value.category), Number(value.amount), safeText(value.updatedAt), safeText(value.syncStatus), safeText(value.categoryId),
+]
+
+export const categoryRow = (value: Record<string, unknown>) => [
+  safeText(value.id), safeText(value.name), safeText(value.type), safeText(value.icon), safeText(value.color), safeText(value.description),
+  Boolean(value.isDefault), Boolean(value.active), Number(value.displayOrder), safeText(value.createdAt), safeText(value.updatedAt), safeText(value.syncStatus),
 ]
 
 export async function initializeSpreadsheet(sheets: sheets_v4.Sheets, spreadsheetId: string) {

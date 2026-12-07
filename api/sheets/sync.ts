@@ -1,14 +1,14 @@
 import type { ApiRequest, ApiResponse } from '../_lib/http.js'
 import { google } from 'googleapis'
 import { z } from 'zod'
-import { budgetRow, isGoogleConnectionError, transactionRow } from '../_lib/google.js'
+import { budgetRow, categoryRow, isGoogleConnectionError, sheetHeaders, transactionRow } from '../_lib/google.js'
 import { googleClientForUser, updateLastSyncedAt } from '../_lib/connections.js'
 import { requireUser } from '../_lib/supabase.js'
 
 const operationSchema = z.object({
   id: z.string().uuid(),
   entityId: z.string().min(1).max(100),
-  entity: z.enum(['transaction', 'budget']),
+  entity: z.enum(['transaction', 'budget', 'category']),
   action: z.enum(['upsert', 'delete']),
   idempotencyKey: z.string().min(10).max(300),
   payload: z.record(z.string(), z.unknown()).optional(),
@@ -29,12 +29,19 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     if (context.connection.spreadsheetId !== parsed.data.spreadsheetId) return response.status(403).json({ error: 'Spreadsheet is not connected to this account.' })
     const sheets = google.sheets({ version: 'v4', auth: context.client })
     await sheets.spreadsheets.get({ spreadsheetId: parsed.data.spreadsheetId, fields: 'spreadsheetId' })
-    const lookup = await sheets.spreadsheets.values.batchGet({ spreadsheetId: parsed.data.spreadsheetId, ranges: ["'Transactions'!A2:A", "'Monthly Budgets'!A2:A"] })
+    await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: parsed.data.spreadsheetId, requestBody: { valueInputOption: 'RAW', data: [
+      { range: "'Transactions'!A1:N1", values: [[...sheetHeaders.Transactions]] },
+      { range: "'Monthly Budgets'!A1:G1", values: [[...sheetHeaders['Monthly Budgets']]] },
+      { range: "'Categories'!A1:L1", values: [[...sheetHeaders.Categories]] },
+    ] } })
+    const lookup = await sheets.spreadsheets.values.batchGet({ spreadsheetId: parsed.data.spreadsheetId, ranges: ["'Transactions'!A2:A", "'Monthly Budgets'!A2:A", "'Categories'!A2:A"] })
     const transactionIds = ids(lookup.data.valueRanges?.[0].values)
     const budgetIds = ids(lookup.data.valueRanges?.[1].values)
+    const categoryIds = ids(lookup.data.valueRanges?.[2].values)
     const updates: { range: string; values: unknown[][] }[] = []
     const newTransactions: unknown[][] = []
     const newBudgets: unknown[][] = []
+    const newCategories: unknown[][] = []
     const acceptedIds: string[] = []
     for (const operation of parsed.data.operations) {
       if (operation.entity === 'transaction') {
@@ -46,22 +53,31 @@ export default async function handler(request: ApiRequest, response: ApiResponse
         }
         if (!operation.payload) continue
         const values = transactionRow(operation.payload)
-        if (row) updates.push({ range: `'Transactions'!A${row}:M${row}`, values: [values] })
+        if (row) updates.push({ range: `'Transactions'!A${row}:N${row}`, values: [values] })
         else { newTransactions.push(values); transactionIds.set(operation.entityId, -1) }
         acceptedIds.push(operation.id)
-      } else {
+      } else if (operation.entity === 'budget') {
         const row = budgetIds.get(operation.entityId)
         if (operation.action === 'delete') { acceptedIds.push(operation.id); continue }
         if (!operation.payload) continue
         const values = budgetRow(operation.payload)
-        if (row) updates.push({ range: `'Monthly Budgets'!A${row}:F${row}`, values: [values] })
+        if (row) updates.push({ range: `'Monthly Budgets'!A${row}:G${row}`, values: [values] })
         else { newBudgets.push(values); budgetIds.set(operation.entityId, -1) }
+        acceptedIds.push(operation.id)
+      } else {
+        const row = categoryIds.get(operation.entityId)
+        if (operation.action === 'delete') { acceptedIds.push(operation.id); continue }
+        if (!operation.payload) continue
+        const values = categoryRow(operation.payload)
+        if (row) updates.push({ range: `'Categories'!A${row}:L${row}`, values: [values] })
+        else { newCategories.push(values); categoryIds.set(operation.entityId, -1) }
         acceptedIds.push(operation.id)
       }
     }
     if (updates.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: parsed.data.spreadsheetId, requestBody: { valueInputOption: 'RAW', data: updates } })
-    if (newTransactions.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Transactions'!A:M", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newTransactions } })
-    if (newBudgets.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Monthly Budgets'!A:F", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newBudgets } })
+    if (newTransactions.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Transactions'!A:N", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newTransactions } })
+    if (newBudgets.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Monthly Budgets'!A:G", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newBudgets } })
+    if (newCategories.length) await sheets.spreadsheets.values.append({ spreadsheetId: parsed.data.spreadsheetId, range: "'Categories'!A:L", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: newCategories } })
     const syncedAt = new Date().toISOString()
     await context.persistTokens()
     await updateLastSyncedAt(user.id, syncedAt)

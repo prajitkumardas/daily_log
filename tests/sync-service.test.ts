@@ -24,7 +24,8 @@ vi.mock('../src/lib/database', () => ({
     syncQueue: { where: () => ({ equals: () => ({ sortBy: async () => [] }) }) },
     transactions: {},
     budgets: {},
-    transaction: async (_mode: string, _transactions: unknown, _budgets: unknown, callback: () => Promise<void>) => callback(),
+    categories: {},
+    transaction: async (...args: unknown[]) => (args.at(-1) as () => Promise<void>)(),
   },
 }))
 
@@ -38,7 +39,7 @@ describe('cross-device synchronization', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     mocks.authenticatedFetch.mockResolvedValue({
       ok: true,
-      json: async () => ({ transactions: [], budgets: [] }),
+      json: async () => ({ transactions: [], budgets: [], categories: [] }),
     })
   })
 

@@ -18,10 +18,14 @@ export function TransactionsPage() {
   const navigate = useNavigate()
   const transactions = useFinanceStore((state) => state.transactions)
   const month = useFinanceStore((state) => state.selectedMonth)
+  const categories = useFinanceStore((state) => state.categories)
   const [filter, setFilter] = useState<FilterType>('all')
   const [query, setQuery] = useState('')
   const summary = summarize(transactions, month)
-  const filtered = useMemo(() => monthlyTransactions(transactions, month).filter((item) => (filter === 'all' || item.type === filter) && `${item.description} ${item.category}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)), [filter, month, query, transactions])
+  const filtered = useMemo(() => monthlyTransactions(transactions, month).filter((item) => {
+    const categoryName = categories.find((category) => category.id === item.categoryId)?.name ?? item.category
+    return (filter === 'all' || item.type === filter) && `${item.description} ${categoryName} ${item.paymentMethod}`.toLowerCase().includes(query.toLowerCase())
+  }).sort((a, b) => b.date.localeCompare(a.date)), [categories, filter, month, query, transactions])
   const grouped = filtered.reduce<Record<string, Transaction[]>>((groups, item) => {
     groups[item.date] ??= []
     groups[item.date].push(item)

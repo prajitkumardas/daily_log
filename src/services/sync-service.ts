@@ -10,6 +10,10 @@ const remoteTransactionSchema = z.object({
   notes: z.string().optional(), createdAt: z.string(), updatedAt: z.string(), version: z.number(), syncStatus: z.literal('synced'),
 })
 const remoteBudgetSchema = z.object({ id: z.string(), month: z.string(), category: z.string(), amount: z.number().nonnegative(), updatedAt: z.string(), syncStatus: z.literal('synced') })
+const remoteCategorySchema = z.object({
+  id: z.string(), name: z.string(), type: z.enum(['expense', 'income', 'investment']), icon: z.string(), color: z.string(),
+  description: z.string().optional(), isDefault: z.boolean(), active: z.boolean(), displayOrder: z.number(), createdAt: z.string(), updatedAt: z.string(), syncStatus: z.literal('synced'),
+})
 
 const retryable = (status: number) => status === 408 || status === 429 || status >= 500
 
@@ -46,12 +50,13 @@ export async function synchronizePending() {
         throw new Error('SYNC_REJECTED')
       }
       const result = await response.json() as { acceptedIds: string[] }
-      await db.transaction('rw', db.syncQueue, db.transactions, db.budgets, async () => {
+      await db.transaction('rw', db.syncQueue, db.transactions, db.budgets, db.categories, async () => {
         await db.syncQueue.bulkDelete(result.acceptedIds)
         for (const operation of operations.filter((item) => result.acceptedIds.includes(item.id))) {
           if (operation.action === 'upsert') {
             if (operation.entity === 'transaction') await db.transactions.update(operation.entityId, { syncStatus: 'synced' })
-            else await db.budgets.update(operation.entityId, { syncStatus: 'synced' })
+            else if (operation.entity === 'budget') await db.budgets.update(operation.entityId, { syncStatus: 'synced' })
+            else await db.categories.update(operation.entityId, { syncStatus: 'synced' })
           }
         }
       })
@@ -80,8 +85,8 @@ export async function refreshRemote() {
     return
   }
   const raw = await response.json() as unknown
-  const result = z.object({ transactions: z.array(remoteTransactionSchema), budgets: z.array(remoteBudgetSchema) }).parse(raw)
-  await db.transaction('rw', db.transactions, db.budgets, async () => {
+  const result = z.object({ transactions: z.array(remoteTransactionSchema.extend({ categoryId: z.string().optional() })), budgets: z.array(remoteBudgetSchema.extend({ categoryId: z.string().optional() })), categories: z.array(remoteCategorySchema).default([]) }).parse(raw)
+  await db.transaction('rw', db.transactions, db.budgets, db.categories, async () => {
     for (const remote of result.transactions) {
       const id = String(remote.id)
       const local = await db.transactions.get(id)
@@ -99,6 +104,14 @@ export async function refreshRemote() {
         continue
       }
       await db.budgets.put({ ...remote, userId })
+    }
+    for (const remote of result.categories) {
+      const local = await db.categories.get(remote.id)
+      if (local?.syncStatus === 'pending') {
+        if (local.updatedAt !== remote.updatedAt) await db.categories.update(remote.id, { syncStatus: 'conflict' })
+        continue
+      }
+      await db.categories.put({ ...remote, userId })
     }
   })
 }

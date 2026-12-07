@@ -9,6 +9,7 @@ export interface Transaction {
   amount: number
   date: string
   category: string
+  categoryId?: string
   description: string
   paymentMethod: PaymentMethod
   notes?: string
@@ -23,7 +24,24 @@ export interface Budget {
   userId: string
   month: string
   category: string
+  categoryId?: string
   amount: number
+  updatedAt: string
+  syncStatus: SyncStatus
+}
+
+export interface Category {
+  id: string
+  userId: string
+  name: string
+  type: TransactionType
+  icon: string
+  color: string
+  description?: string
+  isDefault: boolean
+  active: boolean
+  displayOrder: number
+  createdAt: string
   updatedAt: string
   syncStatus: SyncStatus
 }
@@ -32,9 +50,9 @@ export interface SyncOperation {
   id: string
   userId: string
   entityId: string
-  entity: 'transaction' | 'budget'
+  entity: 'transaction' | 'budget' | 'category'
   action: 'upsert' | 'delete'
-  payload?: Transaction | Budget
+  payload?: Transaction | Budget | Category
   createdAt: string
   attempts: number
   idempotencyKey: string

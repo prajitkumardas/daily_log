@@ -10,7 +10,8 @@ const colors = ['#7c3aed', '#2563eb', '#f59e0b', '#14b8a6', '#ef4444', '#64748b'
 export function AnalyticsPage() {
   const transactions = useFinanceStore((state) => state.transactions)
   const month = useFinanceStore((state) => state.selectedMonth)
-  const categories = spendingByCategory(transactions, month)
+  const categoryDefinitions = useFinanceStore((state) => state.categories)
+  const categories = spendingByCategory(transactions, month).map((item) => ({ ...item, name: categoryDefinitions.find((category) => category.id === item.categoryId)?.name ?? item.name }))
   const summary = summarize(transactions, month)
   const flowData = [{ name: 'Income', value: summary.income, fill: '#16a34a' }, { name: 'Expenses', value: summary.expenses, fill: '#dc2626' }, { name: 'Investments', value: summary.investments, fill: '#7c3aed' }]
   return <div className="page-stack"><div className="page-header"><div><p className="eyebrow">Financial reports</p><h1>Analytics</h1></div><MonthPicker /></div>

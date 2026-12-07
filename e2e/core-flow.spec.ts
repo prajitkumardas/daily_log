@@ -19,10 +19,14 @@ test('demo onboarding and responsive transaction flow', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Updated expense' })).toBeVisible()
   await page.goto('/budgets')
   await page.getByRole('button', { name: /Add budget/i }).click()
-  await page.getByLabel('Category').fill('Healthcare')
+  await page.getByRole('button', { name: 'Add category' }).click()
+  await page.getByLabel('Category name').fill('Motorcycle Service')
+  await page.getByRole('button', { name: 'Create category' }).click()
   await page.getByLabel('Monthly limit').fill('2000')
   await page.getByRole('button', { name: /Save budget/i }).click()
-  await expect(page.getByText('Healthcare')).toBeVisible()
+  await expect(page.locator('.budget-item-main strong', { hasText: 'Motorcycle Service' })).toBeVisible()
+  await page.goto('/transactions/new?type=expense')
+  await expect(page.getByLabel('Category').locator('option', { hasText: 'Motorcycle Service' })).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
@@ -50,7 +54,7 @@ test('mobile shell keeps profile settings accessible and every main route within
   await expect(page.locator('.mobile-drawer').getByRole('button', { name: /Install SpendSync|SpendSync installed/ })).toBeVisible()
   await page.locator('.mobile-drawer').getByRole('button', { name: 'Close navigation' }).click()
 
-  for (const route of ['/app', '/transactions', '/transactions/new?type=expense', '/budgets', '/analytics', '/calendar', '/investments', '/sheets', '/settings']) {
+  for (const route of ['/app', '/transactions', '/transactions/new?type=expense', '/budgets', '/analytics', '/calendar', '/investments', '/sheets', '/settings', '/settings/categories']) {
     await page.goto(route)
     await expect(page.locator('.page-content')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route).toBe(true)

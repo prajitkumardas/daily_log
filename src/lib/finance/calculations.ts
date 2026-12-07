@@ -18,20 +18,24 @@ export const summarize = (transactions: Transaction[], month: string) => {
 }
 
 export const spendingByCategory = (transactions: Transaction[], month: string) => {
-  const totals = new Map<string, number>()
+  const totals = new Map<string, { categoryId?: string; name: string; value: number }>()
   monthlyTransactions(transactions, month)
-    .filter((item) => item.type !== 'income')
-    .forEach((item) => totals.set(item.category, (totals.get(item.category) ?? 0) + item.amount))
+    .filter((item) => item.type === 'expense')
+    .forEach((item) => {
+      const key = item.categoryId ?? item.category
+      const current = totals.get(key)
+      totals.set(key, { categoryId: item.categoryId, name: item.category, value: (current?.value ?? 0) + item.amount })
+    })
   return [...totals.entries()]
-    .map(([name, value]) => ({ name, value }))
+    .map(([, item]) => item)
     .sort((a, b) => b.value - a.value)
 }
 
 export const budgetProgress = (budgets: Budget[], transactions: Transaction[], month: string) => {
-  const spending = new Map(spendingByCategory(transactions, month).map((item) => [item.name, item.value]))
+  const spending = new Map(spendingByCategory(transactions, month).map((item) => [item.categoryId ?? item.name, item.value]))
   return budgets
     .filter((budget) => budget.month === month)
-    .map((budget) => ({ ...budget, spent: spending.get(budget.category) ?? 0, percentage: budget.amount ? ((spending.get(budget.category) ?? 0) / budget.amount) * 100 : 0 }))
+    .map((budget) => { const spent = spending.get(budget.categoryId ?? budget.category) ?? 0; return { ...budget, spent, percentage: budget.amount ? (spent / budget.amount) * 100 : 0 } })
 }
 
 export const totalBudget = (budgets: Budget[], month: string) =>

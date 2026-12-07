@@ -22,6 +22,7 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => 
 const InvestmentsPage = lazy(() => import('./pages/InvestmentsPage').then((module) => ({ default: module.InvestmentsPage })))
 const SheetsPage = lazy(() => import('./pages/SheetsPage').then((module) => ({ default: module.SheetsPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage').then((module) => ({ default: module.CategoriesPage })))
 function LoadingPage() { return <PageLoading fullPage label="Loading your secure workspace" /> }
 
 function SessionManager() {
@@ -118,6 +119,7 @@ export default function App() {
       <Route path="/investments" element={<InvestmentsPage />} />
       <Route path="/sheets" element={<SheetsPage />} />
       <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/settings/categories" element={<CategoriesPage />} />
     </Route></Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes></Suspense></>

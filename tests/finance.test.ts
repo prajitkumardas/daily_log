@@ -23,11 +23,11 @@ describe('financial calculations', () => {
     expect(inMonth('2026-06-30', '2026-06')).toBe(true)
     expect(inMonth('2026-07-01', '2026-06')).toBe(false)
   })
-  it('groups non-income outflow by category', () => expect(spendingByCategory(transactions, '2026-06')).toEqual([{ name: 'PF', value: 1000 }, { name: 'Food', value: 900 }]))
+  it('groups expense spending by category without treating investments as spending', () => expect(spendingByCategory(transactions, '2026-06')).toEqual([{ categoryId: undefined, name: 'Food', value: 900 }]))
   it('calculates category and total budgets', () => {
     const budgets = [budget({}), budget({ id: 'b2', category: 'PF', amount: 1500 })]
     expect(totalBudget(budgets, '2026-06')).toBe(2000)
-    expect(budgetProgress(budgets, transactions, '2026-06').map(({ category, spent, percentage }) => ({ category, spent, percentage }))).toEqual([{ category: 'Food', spent: 900, percentage: 180 }, { category: 'PF', spent: 1000, percentage: 66.66666666666666 }])
+    expect(budgetProgress(budgets, transactions, '2026-06').map(({ category, spent, percentage }) => ({ category, spent, percentage }))).toEqual([{ category: 'Food', spent: 900, percentage: 180 }, { category: 'PF', spent: 0, percentage: 0 }])
   })
   it('prevents same-id and matching duplicate submissions', () => {
     expect(isDuplicate(transactions[1], transactions)).toBe(true)
