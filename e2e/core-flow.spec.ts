@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('demo onboarding and responsive transaction flow', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: /Take control of your everyday finances/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Take control of your money/i })).toBeVisible()
   await page.getByRole('button', { name: /Explore demo/i }).click()
   await expect(page).toHaveURL(/\/app/)
   await expect(page.getByText('Demo mode', { exact: true })).toBeVisible()
@@ -48,9 +48,19 @@ test('account routes are protected and login exposes registration', async ({ pag
   await expect(page.getByLabel('Password')).toBeVisible()
 })
 
+test('marketing landing page links to existing account flows', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /Take control of your money/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Everything you need to manage your money.' })).toBeAttached()
+  await page.getByRole('link', { name: 'Sign Up', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/login\?mode=signup/)
+  await expect(page.getByRole('heading', { name: 'Create your SpendSync account' })).toBeVisible()
+})
+
 test('mobile shell keeps profile settings accessible and every main route within the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'marketing landing page').toBe(true)
   await page.getByRole('button', { name: /Explore demo/i }).click()
   await expect(page).toHaveURL(/\/app/)
 

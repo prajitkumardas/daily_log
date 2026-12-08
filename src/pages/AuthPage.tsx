@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleDollarSign, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { Button, Card, Field } from '../components/ui'
 import { useAuthStore } from '../stores/auth-store'
@@ -17,7 +17,8 @@ const authSchema = z.object({
 type AuthValues = z.infer<typeof authSchema>
 
 export function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [search] = useSearchParams()
+  const [mode, setMode] = useState<'login' | 'signup'>(() => search.get('mode') === 'signup' ? 'signup' : 'login')
   const [message, setMessage] = useState('')
   const session = useAuthStore((state) => state.session)
   const accountStatus = useAuthStore((state) => state.accountStatus)
