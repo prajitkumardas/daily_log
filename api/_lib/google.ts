@@ -54,19 +54,25 @@ export const categoryRow = (value: Record<string, unknown>) => [
 export async function initializeSpreadsheet(sheets: sheets_v4.Sheets, spreadsheetId: string) {
   const metadata = await sheets.spreadsheets.get({ spreadsheetId })
   const existing = new Set(metadata.data.sheets?.map((sheet) => sheet.properties?.title).filter(Boolean))
-  const missing = Object.keys(sheetHeaders).filter((name) => !existing.has(name))
-  if (missing.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: missing.map((title) => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) } })
-  await sheets.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: 'RAW', data: Object.entries(sheetHeaders).map(([title, headers]) => ({ range: `'${title}'!A1`, values: [[...headers]] })) } })
+  const missing = Object.keys(sheetHeaders).filter((name): name is keyof typeof sheetHeaders => !existing.has(name))
+  if (missing.length) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: missing.map((title) => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) } })
+    await sheets.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: {
+      valueInputOption: 'RAW',
+      data: missing.map((title) => ({ range: `'${title}'!A1`, values: [[...sheetHeaders[title]]] })),
+    } })
+  }
   const refreshed = await sheets.spreadsheets.get({ spreadsheetId })
-  await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: refreshed.data.sheets?.flatMap((sheet) => {
+  const formattingRequests = refreshed.data.sheets?.flatMap((sheet) => {
     const sheetId = sheet.properties?.sheetId
     const title = sheet.properties?.title as keyof typeof sheetHeaders | undefined
-    if (sheetId === undefined || !title || !sheetHeaders[title]) return []
+    if (sheetId === undefined || !title || !missing.includes(title)) return []
     return [
       { updateSheetProperties: { properties: { sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } },
       { repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: sheetHeaders[title].length }, cell: { userEnteredFormat: { backgroundColor: { red: .145, green: .388, blue: .922 }, textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true } } }, fields: 'userEnteredFormat' } },
       { autoResizeDimensions: { dimensions: { sheetId, dimension: 'COLUMNS', startIndex: 0, endIndex: sheetHeaders[title].length } } },
     ]
-  }) ?? [] } })
+  }) ?? []
+  if (formattingRequests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: formattingRequests } })
   return refreshed.data.properties?.title ?? 'SpendSync — Personal Finance'
 }

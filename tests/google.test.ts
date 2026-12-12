@@ -40,6 +40,26 @@ describe('Google Sheets initialization', () => {
     }
   })
 
+  it('does not rewrite or reformat tabs that already exist', async () => {
+    const existingSheets = Object.keys(sheetHeaders).map((title, sheetId) => ({ properties: { title, sheetId } }))
+    const get = vi.fn().mockResolvedValue({ data: { properties: { title: 'Finance' }, sheets: existingSheets } })
+    const batchUpdate = vi.fn().mockResolvedValue({ data: {} })
+    const valuesBatchUpdate = vi.fn().mockResolvedValue({ data: {} })
+    const sheets = {
+      spreadsheets: {
+        get,
+        batchUpdate,
+        values: { batchUpdate: valuesBatchUpdate },
+      },
+    } as unknown as sheets_v4.Sheets
+
+    await expect(initializeSpreadsheet(sheets, 'spreadsheet-id')).resolves.toBe('Finance')
+
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(batchUpdate).not.toHaveBeenCalled()
+    expect(valuesBatchUpdate).not.toHaveBeenCalled()
+  })
+
   it('recognizes revoked credentials and inaccessible spreadsheets', () => {
     expect(isGoogleConnectionError({ response: { status: 403 } })).toBe(true)
     expect(isGoogleConnectionError({ response: { status: 400, data: { error: 'invalid_grant' } } })).toBe(true)
