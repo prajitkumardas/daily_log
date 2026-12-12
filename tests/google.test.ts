@@ -1,6 +1,6 @@
 import type { sheets_v4 } from 'googleapis'
 import { describe, expect, it, vi } from 'vitest'
-import { initializeSpreadsheet, isGoogleConnectionError, sheetHeaders } from '../api/_lib/google'
+import { initializeSpreadsheet, isGoogleConnectionError, sheetFailureMetadata, sheetHeaders } from '../api/_lib/google'
 
 interface AddSheetBatchRequest {
   requestBody: {
@@ -64,5 +64,36 @@ describe('Google Sheets initialization', () => {
     expect(isGoogleConnectionError({ response: { status: 403 } })).toBe(true)
     expect(isGoogleConnectionError({ response: { status: 400, data: { error: 'invalid_grant' } } })).toBe(true)
     expect(isGoogleConnectionError({ response: { status: 503 } })).toBe(false)
+  })
+
+  it('reports a safe Google reason and setup operation without exposing response messages', async () => {
+    const googleError = {
+      response: {
+        status: 403,
+        data: {
+          error: {
+            status: 'PERMISSION_DENIED',
+            message: 'Sensitive spreadsheet details must not be logged.',
+            details: [{ reason: 'SERVICE_DISABLED' }],
+          },
+        },
+      },
+    }
+    const sheets = {
+      spreadsheets: {
+        get: vi.fn().mockRejectedValue(googleError),
+      },
+    } as unknown as sheets_v4.Sheets
+
+    const error = await initializeSpreadsheet(sheets, 'spreadsheet-id').catch((reason: unknown) => reason)
+
+    expect(sheetFailureMetadata(error)).toEqual({
+      operation: 'read-metadata',
+      code: undefined,
+      status: 403,
+      apiStatus: 'PERMISSION_DENIED',
+      reason: 'SERVICE_DISABLED',
+    })
+    expect(JSON.stringify(sheetFailureMetadata(error))).not.toContain('Sensitive spreadsheet details')
   })
 })

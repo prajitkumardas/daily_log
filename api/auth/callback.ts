@@ -1,12 +1,14 @@
 import { requestOrigin, type ApiRequest, type ApiResponse } from '../_lib/http.js'
 import { google } from 'googleapis'
-import { initializeSpreadsheet, oauthClient } from '../_lib/google.js'
+import { initializeSpreadsheet, oauthClient, sheetFailureMetadata } from '../_lib/google.js'
 import { clearOAuthState, getOAuthState } from '../_lib/session.js'
 import { saveUserConnection } from '../_lib/connections.js'
 
 type CallbackPhase = 'state' | 'token' | 'profile' | 'spreadsheet' | 'session'
 
 function failureMetadata(error: unknown) {
+  const sheetFailure = sheetFailureMetadata(error)
+  if (sheetFailure.operation) return sheetFailure
   if (!error || typeof error !== 'object') return {}
   const value = error as { code?: unknown; status?: unknown; response?: { status?: unknown } }
   return {
